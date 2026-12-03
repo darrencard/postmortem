@@ -33,7 +33,7 @@ import review  # noqa: E402
 import sample  # noqa: E402
 import svgkit  # noqa: E402
 
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 
 
 def dumps(v: object) -> str:
@@ -502,7 +502,7 @@ class Visual(unittest.TestCase):
         self.assertIn('<h1>Quote drafting had two incidents since <span class="nw">2026-09-07</span>. All four fixes have one owner and a due date.</h1>', body)
         self.assertEqual(body.count('<div class="next">'), 1, "one next step leads the page")
         self.assertIn('<span class="o">Head of Product, Quoting squad</span><span class="d"><span class="nw">2026-12-17</span></span>', body)
-        self.assertIn('<span>Postmortem</span><span>As of <span class="nw">2026-11-26</span></span><span>v0.3.4</span>', body)
+        self.assertIn('<span>Postmortem</span><span>As of <span class="nw">2026-11-26</span></span><span>v0.3.5</span>', body)
         self.assertNotIn("Book a call", body, "a sample is the skill's own output: no call to action")
         self.assertTrue(self.md.startswith("# Quote drafting had two incidents since 2026-09-07."))
 
@@ -545,13 +545,29 @@ class Repo(unittest.TestCase):
         self.assertEqual(json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"], VERSION)
         self.assertIn(f'version: "{VERSION}"', (SKILL / "SKILL.md").read_text(encoding="utf-8"))
         self.assertEqual(review.VERSION, VERSION)
-        self.assertIn(f"## {VERSION}, 2026-11-27", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn(f"## {VERSION}, 2026-12-02", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
     def test_vendored_files_match_their_pins(self):
         pins = json.loads((SKILL / "VENDORED.json").read_text(encoding="utf-8"))
         for rel, pin in pins["files"].items():
             self.assertEqual(hashlib.sha256((SKILL / rel).read_bytes()).hexdigest(), pin["sha256"], rel)
-        self.assertTrue(pins["files"]["scripts/vendor/landing_brief.py"]["sha256"].startswith("2d13573543c74ebe"))
+
+    def test_engine_matches_its_landing_engine_pin(self):
+        # Every skill in the loop pins the same engine, so the brief and the record are read one way.
+        pin = json.loads((SKILL / "VENDORED.json").read_text(encoding="utf-8"))["landing-engine"]
+        self.assertRegex(pin["commit"], r"^[0-9a-f]{40}$")
+        on_disk = {f"scripts/landing_engine/{p.name}" for p in (SKILL / "scripts" / "landing_engine").glob("*.py")}
+        self.assertEqual(set(pin["files"]), on_disk, "run landing-engine tools/sync.py")
+        for rel, info in pin["files"].items():
+            self.assertEqual(hashlib.sha256((SKILL / rel).read_bytes()).hexdigest(), info["sha256"], f"{rel} changed; never edit it here")
+        self.assertFalse((SKILL / "scripts" / "vendor" / "landing_brief.py").exists(), "the engine's brief parser replaces vendor/landing_brief.py")
+
+    def test_a_record_outside_a_landing_folder_is_refused(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "quote-drafting.json"
+            p.write_text(json.dumps({"schema": "landing-loop/1", "bet": "quote-drafting", "brief": {"path": "b.md"}}), encoding="utf-8")
+            with self.assertRaises(loop.RecordError):
+                loop.load(p)
 
 
 if __name__ == "__main__":

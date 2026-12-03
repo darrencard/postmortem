@@ -37,7 +37,7 @@ Step 04 (Learn) of the Landing Loop.
 
 | Reads | Writes |
 |---|---|
-| The landing brief (a one-page plan: what good looks like, by when, at what cost) the project file names, parsed by the Leader Report's `landing_brief.py` (vendored byte-identical); an incomplete brief is refused | The `postmortem` key of `landing/<bet>.json`, and no other key |
+| The landing brief (a one-page plan: what good looks like, by when, at what cost) the project file names, parsed by landing-engine's brief parser (vendored byte-identical in `scripts/landing_engine/`); an incomplete brief is refused | The `postmortem` key of `landing/<bet>.json`, and no other key |
 | Incidents: live from PagerDuty or incident.io through the Leader Report's collectors, vendored at a pinned commit; a CSV as the fallback | One HTML page in the Leader Report style, its Markdown twin, and the fixes as CSV for a tracker |
 | The project file's `portfolio`, `spec`, `cost`, `evals` and `landed` keys | |
 
@@ -47,7 +47,7 @@ The project's status is did-it-land's. The page prints `landed.status` and never
 
 ```json
 "postmortem": {
-  "tool": "postmortem 0.3.4",
+  "tool": "postmortem 0.3.5",
   "as_of": "2026-11-26",
   "review": "learning review",
   "landed_status": {"printed": "landed", "from": "landed.status", "computed_by": "did-it-land 0.3.1"},

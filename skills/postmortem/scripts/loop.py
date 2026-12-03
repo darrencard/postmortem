@@ -12,38 +12,31 @@ Standard library only. Python 3.11 or later.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import landing_brief  # noqa: E402  (vendored unchanged, see VENDORED.json)
+from landing_engine import brief as landing_brief  # noqa: E402  (landing-engine, vendored unchanged; see VENDORED.json)
+from landing_engine import record as loop_record  # noqa: E402
+from landing_engine.record import MAX_RECORD_BYTES, SCHEMA, RecordError, figure, sha256  # noqa: E402, F401  (the shared record rules)
 
-SCHEMA = "landing-loop/1"
 KEY = "postmortem"
 # The keys this step reads, all earlier in the record order. decisions, release and signals are earlier too,
 # but this version does not read them; they stay in the record untouched.
 READS = ("portfolio", "spec", "cost", "evals", "landed")
 STATUS_WORDS = ("landed", "watch", "stalled")
-MAX_RECORD_BYTES = 2_000_000
 FIGURE_FIELDS = ("value", "unit", "source", "window", "as_of")
-
-
-class RecordError(ValueError):
-    """A record or brief that cannot be used. Nothing is written when this is raised."""
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load(path: Path) -> dict[str, Any]:
     """The record as it stands. Refused if it is not a landing-loop/1 record."""
     if not path.is_file():
         raise RecordError(f"{path} does not exist. Run the loop's earlier steps first, or pass the record's path.")
+    if path.resolve().parent.name != "landing":
+        raise RecordError(f"{path} is not in a landing/ folder. Pass the record as landing/<bet>.json.")
     if path.stat().st_size > MAX_RECORD_BYTES:
         raise RecordError(f"{path} is over {MAX_RECORD_BYTES:,} bytes, so it is not a loop record.")
     try:
@@ -98,23 +91,15 @@ def status(record: dict[str, Any]) -> str | None:
     return value if value in STATUS_WORDS else None
 
 
-def figure(value: Any, unit: str, source: str, window_from: str | None, window_to: str | None, as_of: str) -> dict[str, Any]:
-    return {"value": value, "unit": unit, "source": source, "window": {"from": window_from, "to": window_to}, "as_of": as_of}
-
-
 def upstream(record: dict[str, Any]) -> dict[str, Any]:
     """The record filtered to what this step reads: schema, bet, brief and the READS keys present."""
-    return {k: v for k, v in record.items() if k in ("schema", "bet", "brief", *READS)}
+    return {k: v for k, v in loop_record.upstream(record, KEY).items() if k in (*loop_record.HEAD, *READS)}
 
 
-def write(path: Path, record: dict[str, Any], value: dict[str, Any]) -> Path:
-    """Write the `postmortem` key and keep every other key as it was. Written whole, then moved into place."""
-    out = dict(record)
-    out[KEY] = value
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(path)
-    return path
+def write(path: Path, value: dict[str, Any]) -> Path:
+    """Write the `postmortem` key and keep every other key as it was, through landing-engine's record writer."""
+    resolved = path.resolve()
+    return loop_record.write(resolved.parent.parent, resolved.stem, KEY, value)
 
 
 def shown(f: dict[str, Any]) -> str:
