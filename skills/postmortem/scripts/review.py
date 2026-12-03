@@ -64,7 +64,7 @@ import collect  # noqa: E402  (vendored unchanged, see VENDORED.json)
 import loop  # noqa: E402
 import render_html  # noqa: E402
 
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 TOOL = f"postmortem {VERSION}"
 REVIEW_KIND = {"landed": "learning review", "stalled": "stall review", "watch": "mid-course review", None: "incident review"}
 NEXT_SKILL = {"portfolio": "bet-portfolio-review", "spec": "spec-auditor", "cost": "cost-budget-check", "evals": "eval-kit", "landed": "did-it-land"}
@@ -450,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
     # Every output is built in memory first, so a failure while rendering leaves the record as it was found.
     outputs = [(args.html, render_html.page), (args.md, render_html.markdown), (args.csv, fixes_csv)]
     texts = [(Path(dest), build_text(key)) for dest, build_text in outputs if dest]
-    loop.write(record_path, record, key)
+    loop.write(record_path, key)
     for dest, text in texts:
         dest.write_text(text, encoding="utf-8")
     print(f"review: {key['check']} Status printed from landed.status: {key['landed_status']['printed'] or 'not read'}. Wrote the postmortem key to {record_path}.")
